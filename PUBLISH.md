@@ -1,7 +1,7 @@
 # DoubaoKey 发布步骤
 
 工程目录：`D:\Data\Study\Project\MicYou-VoiceKey-Doubao`
-当前版本：**v1.0.0**（首次发布前把 GitHub 仓库建好并配好 origin）
+当前版本：**v1.0.1**（v1.0.0 误用左 Alt，v1.0.1 修正为右 Alt；仓库已建好并推送）
 
 > 本项目参考 MicYou-VoiceKey 的发布规范：市场仓库只提交 manifest + 缩略图 + 源码，不提交二进制；二进制由 GitHub Actions 从源码交叉编译并挂到 Release。
 
@@ -68,7 +68,22 @@ git push
 
 > CI 会自动重新生成 `index.json` 和根 README 表格，不用手动改。
 
-## 四、本机验证记录
+## 四、市场 PR 评估（2026-12-06）
+
+参考：https://github.com/MicYou-Dev/MicYou-Plugins/blob/main/CONTRIBUTING.md
+
+规范要求：
+1. 目录 `plugin/<反向域名 ID>/`，我们的是 `plugin/dev.zzzzzy2k.doubaovoicekey/`
+2. `plugin.json` 必须通过 `micyou plugin validate`
+3. **`micyou plugin package <目录> -o plugin.zip`，把 zip 放同目录**（本机没有 micyou-cli）
+4. 可选 `README.md`、`preview.png`（建议 640×360，我们已按此规格）
+5. 源码开源、`repository` 字段写仓库地址、能力声明与实际调用一致、版本 semver 递增
+
+⚠️ 实证：市场上现有的 `dev.denlist.voicekey` 目录里**也没有 plugin.zip**（只有 README/plugin.json/preview.png/src），说明第 3 步在实践中可能由 CI 处理或未严格执行。提 PR 前建议先看 `index.json` 的生成逻辑，或直接在 PR 里说明「按现有 VoiceKey 目录的同构方式提交」。
+
+当前市场目录 `market/plugin/dev.zzzzzy2k.doubaovoicekey/` 已有 5 个文件（无二进制），与现有 VoiceKey 条目结构一致。若维护者要求 zip，可从 Release 下载 v1.0.1 的 `plugin.zip` 放入同目录补提。
+
+## 五、本机验证记录
 
 | 项目 | 结果 |
 | --- | --- |
@@ -77,10 +92,11 @@ git push
 | `hostsim.exe`（假宿主注入验证，断言只按 Alt） | ✅ 12 passed / 0 failed；捕获 vk=0xA4（VK_LMENU），无其他按键注入；灵敏化后特意在 `streaming=false` 下验证仍能触发 |
 | market 包与主目录一致性 | ✅ plugin.json / README / preview.png / src 全部一致 |
 | 本地 plugin.zip | ✅ `out/plugin.zip`（59,180 B），6 个文件全在根：doubaokey.dll / plugin.json / panel.html / README.md / LICENSE / preview.png，可直接用 MicYou「从文件安装插件」导入 |
-| GitHub Actions 构建 | ✅ v1.0.0 / run 47624535748，50s 全绿；Release 资产 `plugin.zip`(111,414 B) + `plugin.json` |
-| CI 产物实测 | ✅ 下载 Release 的 DLL 跑 loadprobe PASS / hostsim 12/12；静音观察窗口已拉到 1.8s，消除 WH_KEYBOARD_LL 偶发丢事件导致的误报 |
+| GitHub Actions 构建 | ✅ v1.0.0 / run 47624535748、v1.0.1 / run 47625840427 均全绿；Release 资产 `plugin.zip` + `plugin.json` |
+| CI 产物实测 | ✅ 下载 Release 的 DLL 跑 loadprobe PASS / hostsim 12/12；静音窗口 1.8s；钩子按 `LLKHF_EXTENDED` 过滤，排除其他进程注入的左 Alt 噪声 |
+| 右 Alt 修正（v1.0.1） | ✅ 实测 `vk=0xA5`（VK_RMENU）；反向用例（假宿主给 `"alt"`）4 项失败，护栏有效 |
 
-## 五、本地构建（windows + mingw64 或 zig）
+## 六、本地构建（windows + mingw64 或 zig）
 
 ```powershell
 # mingw64 gcc（本机已装，D:\Program Files\mingw64\bin）
