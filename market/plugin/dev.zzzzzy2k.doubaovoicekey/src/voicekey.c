@@ -6,8 +6,8 @@
  * (a single Alt key) with Win32 SendInput; it releases on silence. This lets
  * you talk into your phone through MicYou and dictate hands-free.
  *
- * Default binding: Alt alone (Doubao IME "hold Alt to speak"). The panel can
- * rebind it for other IMEs, but this project targets the single-Alt shortcut.
+ * Default binding: RIGHT Alt alone (VK_RMENU) — Doubao IME Windows binds
+ * "hold Right Alt to speak", not left Alt. The panel can rebind it if needed.
  *
  * kind=utility so it stays out of the DSP chain and never touches audio bytes.
  */
@@ -21,7 +21,7 @@
 #include "micyou_plugin_abi.h"
 
 static const char *const PLUGIN_ID      = "dev.zzzzzy2k.doubaovoicekey";
-static const char *const PLUGIN_VERSION = "1.0.0";
+static const char *const PLUGIN_VERSION = "1.0.1";
 
 /* ── host table (copied by value in init, as the ABI requires) ───────────── */
 static mpl_host_api_t g_host;
@@ -59,7 +59,7 @@ static state_t g_st;
 
 /* ── tiny JSON value readers ─────────────────────────────────────────────── *
  * The host's get_config returns the raw JSON encoding of the value (e.g.
- * `"alt"`, `0.008`, `false`), NOT an object. So we parse the bare value. */
+ * `"ralt"`, `0.008`, `false`), NOT an object. So we parse the bare value. */
 static int jval_bool(const char *s, int dflt) {
     if (!s) return dflt;
     while (*s && isspace((unsigned char)*s)) s++;
@@ -143,8 +143,8 @@ static int cfg_read_bool(const char *key, int dflt) {
 
 static void load_config(void) {
     g_cfg.enabled             = cfg_read_bool("enabled", 1);
-    /* Doubao IME: hold Alt alone to dictate. */
-    cfg_read_str("keys", g_cfg.keys, sizeof(g_cfg.keys), "alt");
+    /* Doubao IME: hold RIGHT Alt alone to dictate (VK_RMENU). */
+    cfg_read_str("keys", g_cfg.keys, sizeof(g_cfg.keys), "ralt");
     /* Tuned for responsiveness: lower VAD floor, near-instant press, shorter
      * cooldown, and do not gate on `streaming` (that flag can lag or flicker
      * and silently swallow the first syllable of an utterance). */
@@ -160,11 +160,13 @@ static void load_config(void) {
 }
 
 /* ── key combo parsing ───────────────────────────────────────────────────── *
- * Parse "alt" / "ctrl+alt" style strings into an array of VKs. Modifiers first, then
+ * Parse "ralt" / "alt" / "ctrl+alt" style strings into VKs. Modifiers first, then
  * the main key (if any). Unknown tokens are ignored. */
 static int key_name_to_vk(const char *tok) {
     if (!strcmp(tok, "ctrl") || !strcmp(tok, "control")) return VK_CONTROL;
     if (!strcmp(tok, "shift")) return VK_SHIFT;
+    if (!strcmp(tok, "ralt") || !strcmp(tok, "rightalt") || !strcmp(tok, "rmenu")) return VK_RMENU;
+    if (!strcmp(tok, "lalt") || !strcmp(tok, "leftalt")) return VK_LMENU;
     if (!strcmp(tok, "alt") || !strcmp(tok, "menu")) return VK_MENU;
     if (!strcmp(tok, "win") || !strcmp(tok, "cmd") || !strcmp(tok, "meta")) return VK_LWIN;
     if (!strcmp(tok, "space")) return VK_SPACE;
@@ -222,6 +224,9 @@ static void send_key(int vk, int scan, int up) {
     in.ki.wScan = (WORD)scan;
     in.ki.dwFlags = up ? KEYEVENTF_KEYUP : 0;
     if (scan) in.ki.dwFlags |= KEYEVENTF_SCANCODE;
+    /* Right Alt is an extended key; without this flag Windows treats its
+     * scancode as left Alt and Doubao IME never wakes up. */
+    if (vk == VK_RMENU || vk == VK_RCONTROL) in.ki.dwFlags |= KEYEVENTF_EXTENDEDKEY;
     SendInput(1, &in, sizeof(INPUT));
 }
 
@@ -242,7 +247,7 @@ static void do_press(void) {
     g_st.started = 1;
     g_st.press_tick = GetTickCount();
     if (g_host.log)
-        g_host.log(g_host.ctx, MPL_LOG_INFO, "[DoubaoKey] 检测到语音，已按下 Alt");
+        g_host.log(g_host.ctx, MPL_LOG_INFO, "[DoubaoKey] 检测到语音，已按下右 Alt");
 }
 
 static void do_release(const char *reason) {
@@ -409,7 +414,7 @@ MPL_EXPORT mpl_result_t micyou_plugin_init(const mpl_host_api_t *host) {
 
     /* defaults */
     ZeroMemory(&g_st, sizeof(g_st));
-    strcpy_s(g_cfg.keys, sizeof(g_cfg.keys), "alt");
+    strcpy_s(g_cfg.keys, sizeof(g_cfg.keys), "ralt");
     g_cfg.threshold      = 0.008f;
     g_cfg.silence_ms     = 1000;
     g_cfg.min_hold_ms    = 700;
@@ -425,7 +430,7 @@ MPL_EXPORT mpl_result_t micyou_plugin_init(const mpl_host_api_t *host) {
     if (g_host.log) {
         char msg[220];
         _snprintf_s(msg, sizeof(msg), _TRUNCATE,
-            "DoubaoKey 已启动：绑定=%s 模式=按住 Alt 说话 阈值=%.3f 静音判定=%ums",
+            "DoubaoKey 已启动：绑定=%s 模式=按住右 Alt 说话 阈值=%.3f 静音判定=%ums",
             g_cfg.keys, g_cfg.threshold, g_cfg.silence_ms);
         g_host.log(g_host.ctx, MPL_LOG_INFO, msg);
     }

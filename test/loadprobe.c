@@ -28,7 +28,7 @@ static void wbuf(const char *v, char *buf, uint32_t *size) {
 }
 static mpl_result_t f_get_config(void *ctx, const char *k, char *b, uint32_t *o) {
     (void)ctx;
-    if (!strcmp(k, "keys")) { wbuf("\"alt\"", b, o); return MPL_OK; }
+    if (!strcmp(k, "keys")) { wbuf("\"ralt\"", b, o); return MPL_OK; }
     return MPL_ERR_INVALID_ARG;
 }
 static mpl_result_t f_set_config(void *ctx, const char *k, const char *v) { (void)ctx;(void)k;(void)v; return MPL_OK; }

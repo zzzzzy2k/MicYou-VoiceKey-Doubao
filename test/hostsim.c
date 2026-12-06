@@ -6,7 +6,7 @@
  * doubaokey.dll 并手动驱动 interval tick，同时用 WH_KEYBOARD_LL 捕获插件通过
  * SendInput 注入的按键，验证：
  *   1) 静音期不注入；
- *   2) 电平超过阈值后只注入一个 Alt 按下（DOWN；钩子可能报 0x12/0xA4/0xA5）；
+ *   2) 电平超过阈值后只注入一个右 Alt 按下（DOWN，vk=0xA5）；
  *   3) 电平回落后只注入一个 Alt 松开（UP）；
  *   4) 整个过程中没有注入任何其他按键（豆包版只按 Alt）；
  *   5) ui:probe 能写回 lastProbe。
@@ -32,10 +32,10 @@ static int g_hook_ok = 0;
 static HHOOK g_hook = NULL;
 static int g_non_alt_count = 0;   /* any injected key other than Alt => bug */
 
-/* SendInput(VK_MENU) surfaces as VK_LMENU (0xA4) in WH_KEYBOARD_LL on Windows;
- * accept all three Alt encodings so the test checks semantics, not the code. */
-static int is_alt_vk(WORD vk) {
-    return vk == VK_MENU || vk == VK_LMENU || vk == VK_RMENU;
+/* Doubao IME Windows binds RIGHT Alt only. Assert the injected key really is
+ * VK_RMENU (0xA5); left Alt (0xA4) must fail the test. */
+static int is_right_alt_vk(WORD vk) {
+    return vk == VK_RMENU;
 }
 
 static LRESULT CALLBACK ll_proc(int nCode, WPARAM wParam, LPARAM lParam) {
@@ -43,14 +43,19 @@ static LRESULT CALLBACK ll_proc(int nCode, WPARAM wParam, LPARAM lParam) {
         KBDLLHOOKSTRUCT *k = (KBDLLHOOKSTRUCT *)lParam;
         /* Only count events injected by the plugin (SendInput). Without this
          * filter, unrelated typing from the host machine pollutes the result. */
-        if (!(k->flags & LLKHF_INJECTED)) return CallNextHookEx(g_hook, nCode, wParam, lParam);
+        /* WH_KEYBOARD_LL sees ALL processes' injected keys. Our right Alt is
+         * flagged EXTENDED (0x31/0x91); unrelated left-Alt noise from other
+         * processes lacks that bit. Filter on both bits so a wrong-key bug
+         * still shows up as zero events and fails the test. */
+        if (!(k->flags & LLKHF_INJECTED) || !(k->flags & LLKHF_EXTENDED))
+            return CallNextHookEx(g_hook, nCode, wParam, lParam);
         int up = (wParam == WM_KEYUP || wParam == WM_SYSKEYUP);
         if (g_event_count < MAX_EVENTS) {
             g_events[g_event_count].vk = (WORD)k->vkCode;
             g_events[g_event_count].up = up;
             g_events[g_event_count].t  = GetTickCount();
             g_event_count++;
-            if (!is_alt_vk((WORD)k->vkCode)) g_non_alt_count++;
+            if (!is_right_alt_vk((WORD)k->vkCode)) g_non_alt_count++;
         }
     }
     return CallNextHookEx(g_hook, nCode, wParam, lParam);
@@ -88,7 +93,7 @@ static void f_write_buf(const char *v, char *buf, uint32_t *size) {
 static mpl_result_t f_get_config(void *ctx, const char *key, char *buf, uint32_t *out_size) {
     (void)ctx;
     if (!strcmp(key, "enabled"))            { f_write_buf("true", buf, out_size); return MPL_OK; }
-    if (!strcmp(key, "keys"))               { f_write_buf("\"alt\"", buf, out_size); return MPL_OK; }
+    if (!strcmp(key, "keys"))               { f_write_buf("\"ralt\"", buf, out_size); return MPL_OK; }
     if (!strcmp(key, "threshold"))          { f_write_buf("0.008", buf, out_size); return MPL_OK; }
     if (!strcmp(key, "silenceMs"))          { f_write_buf("300", buf, out_size); return MPL_OK; }
     if (!strcmp(key, "minHoldMs"))          { f_write_buf("100", buf, out_size); return MPL_OK; }
@@ -238,7 +243,7 @@ int wmain(void) {
     }
     printf("speech: total events=%d downs=%d down_vk=0x%02X\n", g_event_count, downs, down_vk);
     check("speech: exactly one key pressed", downs == 1);
-    check("speech: pressed key is Alt", downs == 1 && is_alt_vk(down_vk));
+    check("speech: pressed key is RIGHT Alt (0xA5)", downs == 1 && is_right_alt_vk(down_vk));
 
     /* ---- phase 3: silence -> release ---- */
     g_event_count = 0;
@@ -256,13 +261,13 @@ int wmain(void) {
     }
     printf("release: total events=%d ups=%d up_vk=0x%02X\n", g_event_count, ups, up_vk);
     check("release: exactly one key released", ups == 1);
-    check("release: released key is Alt", ups == 1 && is_alt_vk(up_vk));
+    check("release: released key is RIGHT Alt (0xA5)", ups == 1 && is_right_alt_vk(up_vk));
 
     /* ---- phase 4: probe written ---- */
     if (p_msg) p_msg("host", "ui:probe", (const uint8_t*)"", 0);
     check("probe: lastProbe written via set_config", g_probe_set && strstr(g_last_probe, "\"ok\":true") != NULL);
     if (g_probe_set) printf("lastProbe = %s\n", g_last_probe);
-    check("only Alt was injected (no other keys)", g_non_alt_count == 0);
+    check("only RIGHT Alt was injected (no other keys)", g_non_alt_count == 0);
 
     /* cleanup */
     p_deinit();

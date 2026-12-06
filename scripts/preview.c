@@ -87,13 +87,13 @@ int wmain(int argc, wchar_t **argv) {
     /* 标题 */
     text(dc, L"DoubaoKey", 48, 30, 40, 1, RGB(255, 255, 255), L"Consolas");
     text(dc, L"豆包输入法语音自动按键 · MicYou 原生插件", 50, 82, 16, 0, RGB(150, 165, 195), L"Microsoft YaHei");
-    text(dc, L"对着手机说话 → 自动按住 Alt → 豆包输入法语音输入", 50, 110, 15, 0, RGB(90, 160, 255), L"Microsoft YaHei");
+    text(dc, L"对着手机说话 → 自动按住右 Alt → 豆包输入法语音输入", 50, 110, 15, 0, RGB(90, 160, 255), L"Microsoft YaHei");
 
     /* 绑定按键卡片 */
     card(dc, 48, 150, 380, 74);
     text(dc, L"绑定按键", 64, 160, 13, 0, RGB(139, 150, 173), L"Microsoft YaHei");
-    capsule(dc, 64, 184, 70, 30, L"Alt", 1);
-    text(dc, L"单键，按住说话", 150, 191, 13, 0, RGB(139, 150, 173), L"Microsoft YaHei");
+    capsule(dc, 64, 184, 100, 30, L"Right Alt", 1);
+    text(dc, L"单键，按住说话", 178, 191, 13, 0, RGB(139, 150, 173), L"Microsoft YaHei");
 
     /* 实时状态卡片 */
     card(dc, 48, 236, 380, 74);
@@ -102,7 +102,7 @@ int wmain(int argc, wchar_t **argv) {
     HGDIOBJ ol = SelectObject(dc, led);
     Ellipse(dc, 66, 274, 78, 286);
     SelectObject(dc, ol); DeleteObject(led);
-    text(dc, L"正在按住 Alt", 86, 270, 14, 0, RGB(230, 235, 245), L"Microsoft YaHei");
+    text(dc, L"正在按住右 Alt", 86, 270, 14, 0, RGB(230, 235, 245), L"Microsoft YaHei");
     /* 电平条 */
     HBRUSH track = CreateSolidBrush(RGB(34, 43, 64));
     RECT rt = { 66, 294, 410, 300 }; FillRect(dc, &rt, track); DeleteObject(track);
@@ -112,7 +112,7 @@ int wmain(int argc, wchar_t **argv) {
     /* 右侧要点 */
     const wchar_t *points[] = {
         L"按住说话语义，真的按住再松开",
-        L"默认单键 Alt，面板里可改",
+        L"默认右 Alt 单键，面板里可改",
         L"实时电平条 + 状态灯",
         L"静音超时 / 超长保险，绝不卡键",
         L"不改动音频，只读电平发按键",
