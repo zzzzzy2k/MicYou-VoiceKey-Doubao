@@ -77,7 +77,8 @@ git push
 | `hostsim.exe`（假宿主注入验证，断言只按 Alt） | ✅ 12 passed / 0 failed；捕获 vk=0xA4（VK_LMENU），无其他按键注入；灵敏化后特意在 `streaming=false` 下验证仍能触发 |
 | market 包与主目录一致性 | ✅ plugin.json / README / preview.png / src 全部一致 |
 | 本地 plugin.zip | ✅ `out/plugin.zip`（59,180 B），6 个文件全在根：doubaokey.dll / plugin.json / panel.html / README.md / LICENSE / preview.png，可直接用 MicYou「从文件安装插件」导入 |
-| GitHub Actions 构建 | 首次打 tag 后记录 |
+| GitHub Actions 构建 | ✅ v1.0.0 / run 47624535748，50s 全绿；Release 资产 `plugin.zip`(111,414 B) + `plugin.json` |
+| CI 产物实测 | ✅ 下载 Release 的 DLL 跑 loadprobe PASS / hostsim 12/12；静音观察窗口已拉到 1.8s，消除 WH_KEYBOARD_LL 偶发丢事件导致的误报 |
 
 ## 五、本地构建（windows + mingw64 或 zig）
 

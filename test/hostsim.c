@@ -243,7 +243,9 @@ int wmain(void) {
     /* ---- phase 3: silence -> release ---- */
     g_event_count = 0;
     g_level = 0.0f;
-    for (int i = 0; i < 15; i++) {
+    /* ~1.8 s window: WH_KEYBOARD_LL occasionally drops an event under host
+     * load, so leave enough ticks for the release to be observed. */
+    for (int i = 0; i < 30; i++) {
         if (p_msg) p_msg("host", "interval:tick", (const uint8_t*)"", 0);
         pump_for(60);
     }
